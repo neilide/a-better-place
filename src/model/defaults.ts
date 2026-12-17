@@ -78,6 +78,15 @@ export const defaultAssumptions: Assumptions = {
   gasTPerMwh: 0.4,
   oilTPerMwh: 0.25,
   mwhPerBarrel: 1.7,
+  householdIncomeUsd: 20_000,
+  householdHours: 1_800,
+  homeElectricityMwh: 4,
+  homePetroleumMwh: 12,
+  fossilUsdPerBbl: 80,
+  openingWarmingC: 1.3,
+  tcreCPer1000Gt: 0.45,
+  coolingKwhPerC: 200,
+  heatIncomeLossPerC: 0,
 }
 
 export type PresetId = 'benchmark' | 'fastNuclear' | 'sevenDay' | 'cheapSolar' | 'growth'

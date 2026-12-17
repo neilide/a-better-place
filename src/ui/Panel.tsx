@@ -155,8 +155,20 @@ export function Panel({
         <Slider label="Discount rate" value={assumptions.discount * 100} min={0} max={12} step={0.5} display={`${(assumptions.discount * 100).toFixed(1)}%`} onChange={(value) => set('discount', value / 100)} />
       </section>
 
+      <section className="group">
+        <div className="group-head"><strong>Household and climate</strong></div>
+        <p className="note">One illustrative household, wages held at this income for 1,800 hours a year. The bill is home electricity plus this household&apos;s petroleum at the pathway price. Each degree above the starting warming adds 200 kWh of cooling. Warming is a straight line through this model&apos;s carbon, not a full climate model.</p>
+        <Slider label="Household income" value={assumptions.householdIncomeUsd} min={5000} max={80000} step={1000} display={`$${assumptions.householdIncomeUsd.toLocaleString('en-US')}`} onChange={(value) => set('householdIncomeUsd', value)} />
+        <Slider label="Home electricity" value={assumptions.homeElectricityMwh} min={1} max={15} step={0.5} display={`${assumptions.homeElectricityMwh.toFixed(1)} MWh/yr`} onChange={(value) => set('homeElectricityMwh', value)} />
+        <Slider label="Home petroleum" value={assumptions.homePetroleumMwh} min={0} max={40} step={1} display={`${assumptions.homePetroleumMwh.toFixed(0)} MWh/yr`} onChange={(value) => set('homePetroleumMwh', value)} />
+        <Slider label="Fossil fuel price" value={assumptions.fossilUsdPerBbl} min={40} max={160} step={5} display={`$${assumptions.fossilUsdPerBbl}/bbl`} onChange={(value) => set('fossilUsdPerBbl', value)} />
+        <Slider label="Warming in 2026" value={assumptions.openingWarmingC} min={1} max={1.6} step={0.05} display={`${assumptions.openingWarmingC.toFixed(2)}°C`} onChange={(value) => set('openingWarmingC', value)} />
+        <Slider label="Warming per 1,000 Gt" value={assumptions.tcreCPer1000Gt} min={0.3} max={0.65} step={0.05} display={`${assumptions.tcreCPer1000Gt.toFixed(2)}°C`} onChange={(value) => set('tcreCPer1000Gt', value)} />
+        <Slider label="Heat income loss" value={assumptions.heatIncomeLossPerC * 100} min={0} max={3} step={0.1} display={`${(assumptions.heatIncomeLossPerC * 100).toFixed(1)}% per °C`} onChange={(value) => set('heatIncomeLossPerC', value / 100)} />
+      </section>
+
       <section className="limit">
-        <p>Illustrative global totals. The chart is an annual energy balance. Storage hours are a screening reserve, not proof the lights stay on through a still week. Sunk plants are left out of the delivered cost. Run {ensemble.runCode}.</p>
+        <p>Illustrative global totals. The chart is an annual energy balance. Storage hours are a screening reserve, not proof the lights stay on through a still week. Sunk plants are left out of the delivered cost. The household bill and the warming line are screening arithmetic, not a forecast of income, health, or local weather. Run {ensemble.runCode}.</p>
         {ensemble.scenarios.filter((scenario) => !scenario.met).map((scenario) => (
           <p className="warn" key={scenario.meta.id}>{scenario.meta.id}: {scenario.warnings[0]}</p>
         ))}

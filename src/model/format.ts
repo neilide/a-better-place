@@ -42,6 +42,23 @@ export function formatPercent(value: number): string {
   return `${Math.round(value * 100)}%`
 }
 
+export function formatDollars(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  const sign = value < 0 ? '−' : ''
+  return `${sign}$${Math.abs(Math.round(value)).toLocaleString('en-US')}`
+}
+
+export function formatDegrees(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  return `${value.toFixed(2)}°C`
+}
+
+export function formatDegreesDelta(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+  return `${sign}${Math.abs(value).toFixed(2)}°C`
+}
+
 export function formatHours(hours: number): string {
   if (hours % 24 === 0 && hours >= 24) {
     const days = hours / 24

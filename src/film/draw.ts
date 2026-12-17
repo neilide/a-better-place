@@ -395,8 +395,9 @@ function drawScenarioCard(
     }
     drawMetric(ctx, band, scenario, ensemble, reveal, metric, maxCost)
     const pair = metricPair(metric, snap)
-    if (metric === 'cost') paintChartEdge(ctx, band, pair.secondary)
-    if (several) paintBandTag(ctx, band, metricChip(metric), pair.primary, metric === 'cost')
+    const edged = metric === 'cost' || metric === 'bills' || metric === 'warming'
+    if (edged) paintChartEdge(ctx, band, `${pair.primary} · ${pair.secondary}`)
+    if (several) paintBandTag(ctx, band, metricChip(metric), edged ? '' : pair.primary, edged)
   })
 
   if (!several) {
@@ -436,7 +437,12 @@ function drawMetric(
   else if (metric === 'capacity') drawSeries(ctx, box, scenario, ensemble.maxGw, reveal, capsAt, true)
   else if (metric === 'cost') drawValueLine(ctx, box, scenario, reveal, maxCost, (snap) => snap.systemUsdPerMwh, ink.amber)
   else if (metric === 'emissions') drawValueLine(ctx, box, scenario, reveal, ensemble.maxAnnualGt, (snap) => snap.emissionsGt, ink.coral)
-  else drawValueLine(ctx, box, scenario, reveal, 1, (snap) => snap.displacement, ink.teal)
+  else if (metric === 'bills') drawValueLine(ctx, box, scenario, reveal, Math.max(0.05, maxOver(ensemble, (snap) => snap.energyBurden)), (snap) => snap.energyBurden, ink.amber)
+  else if (metric === 'warming') {
+    const scale = Math.max(2, maxOver(ensemble, (snap) => Math.max(snap.warmingC, snap.frozenWarmingC)))
+    drawValueLine(ctx, box, scenario, reveal, scale, (snap) => snap.warmingC, ink.coral)
+    drawValueLine(ctx, box, scenario, reveal, scale, (snap) => snap.frozenWarmingC, ink.muted, false)
+  } else drawValueLine(ctx, box, scenario, reveal, 1, (snap) => snap.displacement, ink.teal)
 }
 
 function paintChartEdge(ctx: CanvasRenderingContext2D, band: Box, value: string): void {
@@ -463,9 +469,9 @@ function paintBandTag(ctx: CanvasRenderingContext2D, band: Box, title: string, v
   setFont(ctx, size, 'sans', 650)
   const titleW = ctx.measureText(title).width
   setFont(ctx, size, 'sans', 560)
-  const valueW = ctx.measureText(value).width
-  const gap = size * 0.7
-  const maxW = reserveRight ? band.w * 0.62 : band.w - 8
+  const valueW = value ? ctx.measureText(value).width : 0
+  const gap = value ? size * 0.7 : 0
+  const maxW = reserveRight ? band.w * 0.46 : band.w - 8
   const tagW = Math.min(maxW, titleW + valueW + gap + size)
   const tagH = size * 1.45
   ctx.fillStyle = 'rgba(244, 240, 230, 0.9)'
@@ -476,9 +482,11 @@ function paintBandTag(ctx: CanvasRenderingContext2D, band: Box, title: string, v
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillText(title, band.x + 4 + size * 0.4, band.y + 4 + tagH / 2)
-  setFont(ctx, size, 'sans', 560)
-  ctx.textAlign = 'right'
-  ctx.fillText(value, band.x + 4 + tagW - size * 0.35, band.y + 4 + tagH / 2)
+  if (value && titleW + valueW + gap + size <= maxW) {
+    setFont(ctx, size, 'sans', 560)
+    ctx.textAlign = 'right'
+    ctx.fillText(value, band.x + 4 + tagW - size * 0.35, band.y + 4 + tagH / 2)
+  }
   ctx.textAlign = 'left'
 }
 
@@ -498,6 +506,7 @@ function drawValueLine(
   maxValue: number,
   read: (snap: YearSnapshot) => number,
   color: string,
+  fill = true,
 ): void {
   const n = scenario.years.length
   const scale = Math.max(maxValue, 1e-6)
@@ -520,8 +529,10 @@ function drawValueLine(
   ctx.save()
   roundRect(ctx, box.x, box.y, box.w, box.h, 8)
   ctx.clip()
-  ctx.fillStyle = 'rgba(28, 27, 23, 0.03)'
-  ctx.fillRect(box.x, box.y, box.w, box.h)
+  if (fill) {
+    ctx.fillStyle = 'rgba(28, 27, 23, 0.03)'
+    ctx.fillRect(box.x, box.y, box.w, box.h)
+  }
   ctx.beginPath()
   xy.forEach((point, index) => {
     if (index === 0) ctx.moveTo(point.x, point.y)
@@ -530,11 +541,13 @@ function drawValueLine(
   ctx.lineTo(xy[xy.length - 1].x, box.y + box.h)
   ctx.lineTo(xy[0].x, box.y + box.h)
   ctx.closePath()
-  ctx.save()
-  ctx.globalAlpha *= 0.22
-  ctx.fillStyle = color
-  ctx.fill()
-  ctx.restore()
+  if (fill) {
+    ctx.save()
+    ctx.globalAlpha *= 0.22
+    ctx.fillStyle = color
+    ctx.fill()
+    ctx.restore()
+  }
   ctx.beginPath()
   xy.forEach((point, index) => {
     if (index === 0) ctx.moveTo(point.x, point.y)

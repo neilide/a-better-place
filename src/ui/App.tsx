@@ -15,6 +15,8 @@ const METRICS: { id: MetricId; label: string }[] = [
   { id: 'cost', label: 'Cost' },
   { id: 'emissions', label: 'Carbon' },
   { id: 'fuel', label: 'Fuel' },
+  { id: 'bills', label: 'Bills' },
+  { id: 'warming', label: 'Warming' },
 ]
 
 export function App() {

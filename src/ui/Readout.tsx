@@ -1,4 +1,4 @@
-import { formatBarrel, formatDollarsPerMwh, formatGt, formatPercent, formatTrillion, formatTw } from '../model/format'
+import { formatBarrel, formatDegrees, formatDegreesDelta, formatDollars, formatDollarsPerMwh, formatGt, formatPercent, formatTrillion, formatTw } from '../model/format'
 import { sampleYear } from '../model/simulate'
 import type { Ensemble } from '../model/types'
 
@@ -21,6 +21,10 @@ export function Readout({ ensemble, year }: { ensemble: Ensemble; year: number }
               <p>{formatTw(snap.nameplateTw)} nameplate · {formatDollarsPerMwh(snap.systemUsdPerMwh)}</p>
               <p>{formatPercent(snap.displacement)} of petroleum replaced · {formatGt(snap.emissionsGt)}/yr</p>
               <p>{formatTrillion(snap.cumulativeCapexT)} spent · {formatGt(snap.cumulativeGt)} cumulative</p>
+              <p>Household bill {formatDollars(snap.energyBillUsd)} · {formatPercent(snap.energyBurden)} of income</p>
+              <p>{formatDegrees(snap.warmingC)} warming · {formatDegreesDelta(snap.warmingVsFrozenC)} vs unchanged</p>
+              {snap.heatIncomeLossUsd > 1 ? <p>Heat hypothesis {formatDollars(snap.heatIncomeLossUsd)} off income</p> : null}
+              {snap.unmetElectricity > 0.01 ? <p>{formatPercent(snap.unmetElectricity)} of electricity unserved</p> : null}
               {snap.fuelUsdPerBbl != null ? <p>Synthetic fuel {formatBarrel(snap.fuelUsdPerBbl)}</p> : null}
             </article>
           )

@@ -4,7 +4,7 @@ export type TechId = 'nuclear' | 'solar' | 'wind' | 'hydro' | 'other' | 'coal' |
 
 export type SupplyId = 'nuclear' | 'vre'
 export type EndUseId = 'synfuel' | 'electrify'
-export type MetricId = 'capacity' | 'energy' | 'cost' | 'emissions' | 'fuel'
+export type MetricId = 'capacity' | 'energy' | 'cost' | 'emissions' | 'fuel' | 'bills' | 'warming'
 
 export interface Assumptions {
   startYear: number
@@ -59,6 +59,15 @@ export interface Assumptions {
   gasTPerMwh: number
   oilTPerMwh: number
   mwhPerBarrel: number
+  householdIncomeUsd: number
+  householdHours: number
+  homeElectricityMwh: number
+  homePetroleumMwh: number
+  fossilUsdPerBbl: number
+  openingWarmingC: number
+  tcreCPer1000Gt: number
+  coolingKwhPerC: number
+  heatIncomeLossPerC: number
 }
 
 export interface ScenarioMeta {
@@ -99,6 +108,16 @@ export interface YearSnapshot {
   systemUsdPerMwh: number
   fuelUsdPerBbl: number | null
   nameplateTw: number
+  energyBillUsd: number
+  energyBurden: number
+  laborHoursForEnergy: number
+  incomeAfterEnergyUsd: number
+  unmetElectricity: number
+  warmingC: number
+  frozenWarmingC: number
+  warmingVsFrozenC: number
+  heatIncomeLossUsd: number
+  incomeAfterHeatUsd: number
 }
 
 export interface ScenarioResult {

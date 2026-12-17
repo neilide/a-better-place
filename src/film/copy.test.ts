@@ -73,5 +73,7 @@ describe('closing copy', () => {
     const cheapestFinisher = ensemble.scenarios.filter((scenario) => scenario.met)
       .sort((a, b) => a.final.systemUsdPerMwh - b.final.systemUsdPerMwh)[0]
     if (cheapestFinisher) expect(copy.title).toContain(cheapestFinisher.meta.film)
+    expect(copy.title.toLowerCase()).not.toContain('humanity')
+    expect(copy.detail.toLowerCase()).not.toContain('best for')
   })
 })

@@ -1,3 +1,4 @@
+import { householdAccount } from './flourishing'
 import { scenarioMeta } from './scenarios'
 import {
   HOURS_PER_YEAR,
@@ -97,6 +98,8 @@ export function simulateScenario(assumptions: Assumptions, id: ScenarioId): Scen
 
   let cumulativeCapex = 0
   let cumulativeGt = 0
+  let openingAnnualGt = 0
+  let frozenCumulativeGt = 0
   let cumulativeGenCash = 0
   let cumulativeStorageCash = 0
   let cumulativeFuelCash = 0
@@ -286,6 +289,19 @@ export function simulateScenario(assumptions: Assumptions, id: ScenarioId): Scen
 
     const nameplateTw = TECHS.reduce((sum, tech) => sum + capGw[tech], 0) / 1000
     const storageGwh = stores.reduce((sum, store) => sum + store.gwh, 0)
+    if (year === assumptions.startYear) openingAnnualGt = emissions
+    frozenCumulativeGt += openingAnnualGt * scale
+    const displacement = petroleum > 0 ? displaced / petroleum : 0
+    const living = householdAccount(assumptions, {
+      endUse: meta.endUse,
+      displacement,
+      systemUsdPerMwh: systemUsd,
+      fuelUsdPerBbl: fuelUsd,
+      unservedTwh: unserved,
+      gridTwh: grid,
+      cumulativeGt,
+      frozenCumulativeGt,
+    })
 
     years.push({
       year,
@@ -304,7 +320,7 @@ export function simulateScenario(assumptions: Assumptions, id: ScenarioId): Scen
       unservedTwh: unserved,
       servedTwh: served,
       curtailTwh: curtail,
-      displacement: petroleum > 0 ? displaced / petroleum : 0,
+      displacement,
       emissionsGt: emissions,
       cumulativeGt,
       cashCapexT: cash / 1e12,
@@ -315,6 +331,16 @@ export function simulateScenario(assumptions: Assumptions, id: ScenarioId): Scen
       systemUsdPerMwh: systemUsd,
       fuelUsdPerBbl: fuelUsd,
       nameplateTw,
+      energyBillUsd: living.energyBillUsd,
+      energyBurden: living.energyBurden,
+      laborHoursForEnergy: living.laborHoursForEnergy,
+      incomeAfterEnergyUsd: living.incomeAfterEnergyUsd,
+      unmetElectricity: living.unmetElectricity,
+      warmingC: living.warmingC,
+      frozenWarmingC: living.frozenWarmingC,
+      warmingVsFrozenC: living.warmingVsFrozenC,
+      heatIncomeLossUsd: living.heatIncomeLossUsd,
+      incomeAfterHeatUsd: living.incomeAfterHeatUsd,
     })
   }
 
@@ -669,6 +695,16 @@ function lerpSnapshot(a: YearSnapshot, b: YearSnapshot, t: number): YearSnapshot
     systemUsdPerMwh: lerp(a.systemUsdPerMwh, b.systemUsdPerMwh, t),
     fuelUsdPerBbl: fuel,
     nameplateTw: lerp(a.nameplateTw, b.nameplateTw, t),
+    energyBillUsd: lerp(a.energyBillUsd, b.energyBillUsd, t),
+    energyBurden: lerp(a.energyBurden, b.energyBurden, t),
+    laborHoursForEnergy: lerp(a.laborHoursForEnergy, b.laborHoursForEnergy, t),
+    incomeAfterEnergyUsd: lerp(a.incomeAfterEnergyUsd, b.incomeAfterEnergyUsd, t),
+    unmetElectricity: lerp(a.unmetElectricity, b.unmetElectricity, t),
+    warmingC: lerp(a.warmingC, b.warmingC, t),
+    frozenWarmingC: lerp(a.frozenWarmingC, b.frozenWarmingC, t),
+    warmingVsFrozenC: lerp(a.warmingVsFrozenC, b.warmingVsFrozenC, t),
+    heatIncomeLossUsd: lerp(a.heatIncomeLossUsd, b.heatIncomeLossUsd, t),
+    incomeAfterHeatUsd: lerp(a.incomeAfterHeatUsd, b.incomeAfterHeatUsd, t),
   }
 }
 
@@ -696,6 +732,13 @@ export function toCsv(ensemble: Ensemble): string {
     'fuel_usd_per_bbl',
     'unserved_twh',
     'target_met',
+    'household_energy_bill_usd',
+    'household_energy_burden',
+    'household_hours_for_energy',
+    'income_after_energy_usd',
+    'warming_c',
+    'warming_vs_unchanged_c',
+    'heat_income_loss_usd',
   ]
   const lines = [header.join(',')]
   for (const scenario of ensemble.scenarios) {
@@ -723,6 +766,13 @@ export function toCsv(ensemble: Ensemble): string {
         snap.fuelUsdPerBbl == null ? '' : snap.fuelUsdPerBbl.toFixed(2),
         snap.unservedTwh.toFixed(3),
         scenario.met ? 'yes' : 'no',
+        snap.energyBillUsd.toFixed(2),
+        snap.energyBurden.toFixed(4),
+        snap.laborHoursForEnergy.toFixed(2),
+        snap.incomeAfterEnergyUsd.toFixed(2),
+        snap.warmingC.toFixed(3),
+        snap.warmingVsFrozenC.toFixed(3),
+        snap.heatIncomeLossUsd.toFixed(2),
       ].join(','))
     }
   }

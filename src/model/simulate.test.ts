@@ -41,6 +41,19 @@ describe('annual scenario model', () => {
     }
   })
 
+  it('opens every pathway on the same household bill and warms less than unchanged emissions', () => {
+    const openingBills = ensemble.scenarios.map((scenario) => scenario.years[0].energyBillUsd)
+    expect(openingBills[1]).toBeCloseTo(openingBills[0], 4)
+    expect(openingBills[2]).toBeCloseTo(openingBills[0], 4)
+    expect(openingBills[3]).toBeCloseTo(openingBills[0], 4)
+    const last = ensemble.byId.D.years.at(-1)
+    expect(last).toBeDefined()
+    if (!last) return
+    expect(last.warmingC).toBeGreaterThan(defaultAssumptions.openingWarmingC)
+    expect(last.warmingVsFrozenC).toBeLessThan(0)
+    expect(last.energyBurden).toBeGreaterThan(0)
+  })
+
   it('scales the opening balance with the TWh sliders', () => {
     const petroleum = withAssumptions({ petroleumTwh: 40_000 })
     const grid = withGridTwh(withAssumptions({}), 45_000)

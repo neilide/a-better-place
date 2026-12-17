@@ -1,4 +1,4 @@
-import { formatBarrel, formatDollarsPerMwh, formatGt, formatPercent, formatTrillion, formatTw, formatTwh } from '../model/format'
+import { formatBarrel, formatDegrees, formatDegreesDelta, formatDollars, formatDollarsPerMwh, formatGt, formatPercent, formatTrillion, formatTw, formatTwh } from '../model/format'
 import type { Ensemble, MetricId, ScenarioResult, YearSnapshot } from '../model/types'
 
 export interface ClosingCopy {
@@ -38,9 +38,20 @@ export function closingCopy(ensemble: Ensemble): ClosingCopy {
   return {
     kicker: 'Under these inputs',
     title,
-    detail,
+    detail: `${detail} ${householdLine(met)}`,
     missed: missedLine,
   }
+}
+
+function householdLine(finished: Ensemble['scenarios']): string {
+  const lightest = [...finished].sort((a, b) => a.final.energyBurden - b.final.energyBurden)[0]
+  const coolest = [...finished].sort((a, b) => a.final.warmingC - b.final.warmingC)[0]
+  if (!lightest || !coolest) return ''
+  const bill = `${lightest.meta.film} leaves the illustrative household the smaller energy bill, ${formatPercent(lightest.final.energyBurden)} of income.`
+  const climate = lightest.meta.id === coolest.meta.id
+    ? `That pathway also adds the least warming in this carbon boundary, ${formatDegrees(coolest.final.warmingC)}.`
+    : `${coolest.meta.film} adds the least warming in this carbon boundary, ${formatDegrees(coolest.final.warmingC)}.`
+  return `${bill} ${climate}`
 }
 
 export function assumptionStamp(ensemble: Ensemble): string {
@@ -92,19 +103,33 @@ export function metricPair(metric: MetricId, snap: YearSnapshot): { primary: str
       secondary: formatBarrel(snap.fuelUsdPerBbl),
     }
   }
+  if (metric === 'bills') {
+    return {
+      primary: formatPercent(snap.energyBurden),
+      secondary: formatDollars(snap.energyBillUsd),
+    }
+  }
+  if (metric === 'warming') {
+    return {
+      primary: formatDegrees(snap.warmingC),
+      secondary: formatDegreesDelta(snap.warmingVsFrozenC),
+    }
+  }
   return {
     primary: formatTw(snap.nameplateTw),
     secondary: formatPercent(snap.displacement),
   }
 }
 
-export const METRIC_ORDER: MetricId[] = ['capacity', 'energy', 'cost', 'emissions', 'fuel']
+export const METRIC_ORDER: MetricId[] = ['capacity', 'energy', 'cost', 'emissions', 'fuel', 'bills', 'warming']
 
 export function metricChip(metric: MetricId): string {
   if (metric === 'energy') return 'TWh'
   if (metric === 'cost') return 'Cost'
   if (metric === 'emissions') return 'Carbon'
   if (metric === 'fuel') return 'Fuel'
+  if (metric === 'bills') return 'Bills'
+  if (metric === 'warming') return 'Warming'
   return 'Capacity'
 }
 
@@ -113,6 +138,8 @@ export function metricLabel(metric: MetricId): string {
   if (metric === 'cost') return 'Delivered cost · capital spent'
   if (metric === 'emissions') return 'Annual carbon · cumulative'
   if (metric === 'fuel') return 'Petroleum replaced · synthetic fuel'
+  if (metric === 'bills') return 'Household energy bill · share of income'
+  if (metric === 'warming') return 'Warming diagnostic · dashed line is unchanged emissions'
   return 'Nameplate · petroleum replaced'
 }
 
