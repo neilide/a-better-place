@@ -1,3 +1,4 @@
+import { NUCLEAR_REFERENCE_EFFICIENCY } from './defaults'
 import { householdAccount } from './flourishing'
 import { scenarioMeta } from './scenarios'
 import {
@@ -8,6 +9,7 @@ import {
   legacyGw,
   vreLossFactor,
 } from './physics'
+import { formatHours } from './format'
 import { runCode } from './runCode'
 import type {
   Assumptions,
@@ -73,11 +75,44 @@ function desiredFraction(assumptions: Assumptions, year: number): number {
   return (year - assumptions.startYear) / (assumptions.targetYear - assumptions.startYear)
 }
 
-/** Electricity, TWh, to fully displace one year's petroleum under this end use. */
+/** Electricity, TWh, to fully displace one year's petroleum under the electric fuel route. */
 export function extraElectricityPerPetroleum(assumptions: Assumptions, endUse: ScenarioMeta['endUse']): number {
   if (endUse === 'synfuel') return 1 / assumptions.e2f
   const residual = 1 - assumptions.electrifiableShare
   return assumptions.electrifiableShare * assumptions.evRatio + residual / assumptions.e2f
+}
+
+function thermalEfficiency(assumptions: Assumptions): number {
+  return Math.max(assumptions.nuclearThermalEfficiency, 0.05)
+}
+
+/** Reference-plant megawatt-hours charged for one megawatt-hour of delivered electricity. */
+export function nuclearElectricCarrier(assumptions: Assumptions): number {
+  return NUCLEAR_REFERENCE_EFFICIENCY / thermalEfficiency(assumptions)
+}
+
+/** Reference-plant megawatt-hours a nuclear plant must be built for, per chemical megawatt-hour of fuel. */
+export function nuclearHeatCarrier(assumptions: Assumptions): number {
+  const heatToFuel = Math.max(assumptions.nuclearHeatToFuel, 0.05)
+  return NUCLEAR_REFERENCE_EFFICIENCY / heatToFuel
+}
+
+/** Reference-plant energy required to displace one unit of petroleum. */
+export function carrierPerPetroleum(
+  assumptions: Assumptions,
+  supply: ScenarioMeta['supply'],
+  endUse: ScenarioMeta['endUse'],
+): number {
+  if (supply === 'vre') return extraElectricityPerPetroleum(assumptions, endUse)
+  const heat = nuclearHeatCarrier(assumptions)
+  if (endUse === 'synfuel') return heat
+  const residual = 1 - assumptions.electrifiableShare
+  const electric = nuclearElectricCarrier(assumptions)
+  return assumptions.electrifiableShare * assumptions.evRatio * electric + residual * heat
+}
+
+function chemicalCarrier(assumptions: Assumptions, supply: ScenarioMeta['supply']): number {
+  return supply === 'nuclear' ? nuclearHeatCarrier(assumptions) : 1 / Math.max(assumptions.e2f, 0.05)
 }
 
 function gwPerTwh(capacityFactor: number): number {
@@ -155,12 +190,14 @@ export function simulateScenario(assumptions: Assumptions, id: ScenarioId): Scen
     let nuclearGw = sumGw(plants, 'nuclear')
     let solarGw = sumGw(plants, 'solar')
     let windGw = sumGw(plants, 'wind')
-    const newNuclearTwh = nuclearGw * assumptions.newNuclearCf * (HOURS_PER_YEAR / 1000)
+    const referenceScale = meta.supply === 'nuclear' ? nuclearElectricCarrier(assumptions) : 1
+    const newNuclearTwh = nuclearGw * assumptions.newNuclearCf * (HOURS_PER_YEAR / 1000) / referenceScale
     const newSolarTwh = solarGw * assumptions.newSolarCf * (HOURS_PER_YEAR / 1000)
     const newWindTwh = windGw * assumptions.newWindCf * (HOURS_PER_YEAR / 1000)
 
     const legacyNuclearGw = legacyGw(assumptions.baselineGenTwh.nuclear, assumptions.legacyCf.nuclear)
       * remain(year, assumptions.startYear, legacyNuclearYears)
+      * referenceScale
     const legacyWindGw = legacyGw(assumptions.baselineGenTwh.wind, assumptions.legacyCf.wind)
       * remain(year, assumptions.startYear, assumptions.vreLegacyRetireYears)
     const legacySolarGw = legacyGw(assumptions.baselineGenTwh.solar, assumptions.legacyCf.solar)
@@ -184,20 +221,22 @@ export function simulateScenario(assumptions: Assumptions, id: ScenarioId): Scen
     const fossilElec = Math.min(fossilNeed, fossilMax)
     const unserved = fossilNeed - fossilElec
     const surplus = Math.max(0, clean - grid)
-    const elecPerPetro = extraElectricityPerPetroleum(assumptions, meta.endUse)
-    const usableSurplus = Math.min(surplus, petroleum * elecPerPetro)
+    const surplusCharged = surplus * referenceScale
+    const elecPerPetro = carrierPerPetroleum(assumptions, meta.supply, meta.endUse)
+    const usableSurplus = Math.min(surplusCharged, petroleum * elecPerPetro)
     const displaced = elecPerPetro > 0 ? usableSurplus / elecPerPetro : 0
-    const curtail = Math.max(0, surplus - usableSurplus)
+    const curtail = Math.max(0, surplusCharged - usableSurplus) / referenceScale
+    const fuelCarrier = chemicalCarrier(assumptions, meta.supply)
 
     let fuelElec = 0
     let directElec = 0
     let synfuel = 0
     if (meta.endUse === 'synfuel') {
-      fuelElec = displaced * elecPerPetro
+      fuelElec = displaced * fuelCarrier
       synfuel = displaced
     } else {
       directElec = displaced * assumptions.electrifiableShare * assumptions.evRatio
-      fuelElec = displaced * (1 - assumptions.electrifiableShare) / assumptions.e2f
+      fuelElec = displaced * (1 - assumptions.electrifiableShare) * fuelCarrier
       synfuel = displaced * (1 - assumptions.electrifiableShare)
     }
     const fossilFuel = Math.max(0, petroleum - displaced)
@@ -257,7 +296,7 @@ export function simulateScenario(assumptions: Assumptions, id: ScenarioId): Scen
         0,
       )
       const plantPerMwh = plantAnnual / (synfuel * 1e6)
-      const chemPerMwh = systemUsd / assumptions.e2f + plantPerMwh
+      const chemPerMwh = systemUsd * chemicalCarrier(assumptions, meta.supply) + plantPerMwh
       fuelUsd = chemPerMwh * assumptions.mwhPerBarrel
     }
 
@@ -360,10 +399,10 @@ export function simulateScenario(assumptions: Assumptions, id: ScenarioId): Scen
   }
   if (meta.supply === 'vre') {
     warnings.push(
-      `${assumptions.storageHours} h of storage is a screening reserve sized to average delivered wind and solar load. It is not an hourly reliability result.`,
+      `${formatHours(assumptions.storageHours)} of storage is a screening reserve sized to average delivered wind and solar load. It is not an hourly reliability result.`,
     )
   } else {
-    warnings.push('Firm nuclear output uses an annual capacity factor. Outages are not dispatched hour by hour.')
+    warnings.push('Firm nuclear output uses an annual capacity factor. Grid electricity takes reactor heat divided by the heat-to-electricity efficiency. Synthetic fuel takes reactor heat directly. Plant cost follows that heat, priced from the electric kilowatt at 33% efficiency. Outages are not dispatched hour by hour.')
   }
 
   return { meta, years, met, final, warnings }
@@ -450,12 +489,18 @@ function survivingGw(
   return total
 }
 
-function endpointNeedTwh(assumptions: Assumptions, year: number, endUse: ScenarioMeta['endUse']): number {
+function endpointNeedTwh(
+  assumptions: Assumptions,
+  year: number,
+  supply: ScenarioMeta['supply'],
+  endUse: ScenarioMeta['endUse'],
+): number {
   const scale = growthFactor(assumptions.demandGrowth, year - assumptions.startYear)
   const grid = assumptions.gridTwh * scale
   const petroleum = assumptions.petroleumTwh * scale
   const fraction = desiredFraction(assumptions, year)
-  return grid + petroleum * extraElectricityPerPetroleum(assumptions, endUse) * fraction
+  const gridCharge = supply === 'nuclear' ? grid * nuclearElectricCarrier(assumptions) : grid
+  return gridCharge + petroleum * carrierPerPetroleum(assumptions, supply, endUse) * fraction
 }
 
 function legacyFirmTwh(assumptions: Assumptions, year: number, supply: ScenarioMeta['supply']): number {
@@ -468,11 +513,12 @@ function legacyFirmTwh(assumptions: Assumptions, year: number, supply: ScenarioM
   const solar = supply === 'nuclear'
     ? assumptions.baselineGenTwh.solar * remain(year, assumptions.startYear, vreYears)
     : 0
-  return nuclear + wind + solar + assumptions.baselineGenTwh.hydro + assumptions.baselineGenTwh.other
+  const firm = nuclear + wind + solar + assumptions.baselineGenTwh.hydro + assumptions.baselineGenTwh.other
+  return supply === 'nuclear' ? firm * nuclearElectricCarrier(assumptions) : firm
 }
 
 function requiredNewNuclearGw(assumptions: Assumptions, year: number, endUse: ScenarioMeta['endUse']): number {
-  const need = endpointNeedTwh(assumptions, year, endUse)
+  const need = endpointNeedTwh(assumptions, year, 'nuclear', endUse)
   const covered = legacyFirmTwh(assumptions, year, 'nuclear')
   const shortfall = Math.max(0, need - covered)
   return shortfall * gwPerTwh(assumptions.newNuclearCf)
@@ -484,7 +530,7 @@ function requiredNewVreGw(
   loss: number,
   endUse: ScenarioMeta['endUse'],
 ): { solar: number; wind: number } {
-  const need = endpointNeedTwh(assumptions, year, endUse)
+  const need = endpointNeedTwh(assumptions, year, 'vre', endUse)
   return splitVre(assumptions, year, loss, need)
 }
 

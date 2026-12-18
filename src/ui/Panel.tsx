@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { PRESET_LABELS, assumptionsForPreset, withGridTwh, type PresetId } from '../model/defaults'
+import { NUCLEAR_REFERENCE_EFFICIENCY, PRESET_LABELS, assumptionsForPreset, withGridTwh, type PresetId } from '../model/defaults'
 import { toCsv } from '../model/simulate'
-import { formatTrillion, formatTw, formatTwh } from '../model/format'
-import { capacityTw, capexTrillionUsd, electricityForFuelTwh } from '../model/physics'
+import { formatHours, formatTrillion, formatTw, formatTwh } from '../model/format'
+import { capacityTw, capexTrillionUsd } from '../model/physics'
 import type { Assumptions, Ensemble } from '../model/types'
 
-const HOURS = [12, 24, 72, 168] as const
+const STORAGE_HOUR_STEP = 12
+const STORAGE_HOUR_MAX = 30 * 24
 
 export function Panel({
   assumptions,
@@ -40,9 +41,12 @@ export function Panel({
     setPreset('custom')
     onAssumptions({ ...assumptions, [key]: value })
   }
-  const fuelElectricity = electricityForFuelTwh(assumptions.petroleumTwh, assumptions.e2f)
-  const nuclearTw = capacityTw(fuelElectricity, assumptions.newNuclearCf)
+  const heatTwh = assumptions.petroleumTwh / assumptions.nuclearHeatToFuel
+  const electricEquivalent = heatTwh * NUCLEAR_REFERENCE_EFFICIENCY
+  const nuclearTw = capacityTw(electricEquivalent, assumptions.newNuclearCf)
   const nuclearBill = capexTrillionUsd(nuclearTw, assumptions.nuclearUsdPerKw)
+  const gridHeatTwh = assumptions.gridTwh / assumptions.nuclearThermalEfficiency
+  const gridTw = capacityTw(gridHeatTwh * NUCLEAR_REFERENCE_EFFICIENCY, assumptions.newNuclearCf)
   const [preset, setPreset] = useState<PresetId | 'custom'>('benchmark')
 
   return (
@@ -105,9 +109,10 @@ export function Panel({
 
       <section className="example">
         <p>
-          Petroleum alone, turned into synthetic fuel, needs <strong>{formatTwh(fuelElectricity)}</strong> of electricity.
-          At these settings that is <strong>{formatTw(nuclearTw)}</strong> of nuclear and <strong>{formatTrillion(nuclearBill)}</strong> of
-          generating plant, before the existing grid is counted.
+          Petroleum alone, made from reactor heat at {Math.round(assumptions.nuclearHeatToFuel * 100)}% of that heat, needs <strong>{formatTwh(heatTwh)}</strong> of heat.
+          That is <strong>{formatTw(nuclearTw)}</strong> of nuclear and <strong>{formatTrillion(nuclearBill)}</strong> of
+          generating plant, before the existing grid is counted. The grid needs <strong>{formatTwh(gridHeatTwh)}</strong> of reactor heat
+          at {Math.round(assumptions.nuclearThermalEfficiency * 100)}% heat to electricity, which is <strong>{formatTw(gridTw)}</strong> of nuclear.
         </p>
       </section>
 
@@ -138,19 +143,23 @@ export function Panel({
         <Slider label="Nuclear plant" value={assumptions.nuclearUsdPerKw} min={1500} max={15000} step={100} display={`$${assumptions.nuclearUsdPerKw.toLocaleString('en-US')}/kW`} onChange={(value) => set('nuclearUsdPerKw', value)} />
         <Slider label="Nuclear construction" value={assumptions.nuclearLead} min={1} max={20} step={1} display={assumptions.nuclearLead === 1 ? '1 year' : `${assumptions.nuclearLead} years`} onChange={(value) => set('nuclearLead', value)} />
         <Slider label="Nuclear build limit" value={assumptions.nuclearMaxGw} min={50} max={1200} step={10} display={`${assumptions.nuclearMaxGw} GW/yr`} onChange={(value) => set('nuclearMaxGw', value)} />
+        <Slider label="Reactor heat to electricity" value={assumptions.nuclearThermalEfficiency * 100} min={25} max={70} step={1} display={`${Math.round(assumptions.nuclearThermalEfficiency * 100)}%`} onChange={(value) => set('nuclearThermalEfficiency', value / 100)} />
+        <Slider label="Reactor heat to fuel" value={assumptions.nuclearHeatToFuel * 100} min={30} max={70} step={1} display={`${Math.round(assumptions.nuclearHeatToFuel * 100)}%`} onChange={(value) => set('nuclearHeatToFuel', value / 100)} />
         <Slider label="Solar plant" value={assumptions.solarUsdPerKw} min={200} max={1200} step={10} display={`$${assumptions.solarUsdPerKw}/kW`} onChange={(value) => set('solarUsdPerKw', value)} />
         <Slider label="Wind plant" value={assumptions.windUsdPerKw} min={700} max={3500} step={50} display={`$${assumptions.windUsdPerKw.toLocaleString('en-US')}/kW`} onChange={(value) => set('windUsdPerKw', value)} />
         <Slider label="Wind and solar build limit" value={assumptions.vreMaxGw} min={400} max={8000} step={100} display={`${assumptions.vreMaxGw.toLocaleString('en-US')} GW/yr`} onChange={(value) => set('vreMaxGw', value)} />
         <Slider label="Storage" value={assumptions.storageUsdPerKwh} min={40} max={300} step={5} display={`$${assumptions.storageUsdPerKwh}/kWh`} onChange={(value) => set('storageUsdPerKwh', value)} />
-        <div className="choice-row" role="group" aria-label="Storage reserve">
-          {HOURS.map((hours) => (
-            <button key={hours} type="button" className={assumptions.storageHours === hours ? 'chip on' : 'chip'} onClick={() => set('storageHours', hours)}>
-              {hours === 168 ? '7 days' : `${hours} h`}
-            </button>
-          ))}
-        </div>
+        <Slider
+          label="Storage reserve"
+          value={assumptions.storageHours}
+          min={STORAGE_HOUR_STEP}
+          max={STORAGE_HOUR_MAX}
+          step={STORAGE_HOUR_STEP}
+          display={formatHours(assumptions.storageHours)}
+          onChange={(value) => set('storageHours', value)}
+        />
         <Slider label="Share through storage" value={assumptions.storageThroughput * 100} min={0} max={80} step={5} display={`${Math.round(assumptions.storageThroughput * 100)}%`} onChange={(value) => set('storageThroughput', value / 100)} />
-        <Slider label="Electricity to fuel" value={assumptions.e2f * 100} min={40} max={75} step={1} display={`${Math.round(assumptions.e2f * 100)}%`} onChange={(value) => set('e2f', value / 100)} />
+        <Slider label="Wind and solar electricity to fuel" value={assumptions.e2f * 100} min={40} max={75} step={1} display={`${Math.round(assumptions.e2f * 100)}%`} onChange={(value) => set('e2f', value / 100)} />
         <Slider label="Share that can be electrified" value={assumptions.electrifiableShare * 100} min={40} max={90} step={1} display={`${Math.round(assumptions.electrifiableShare * 100)}%`} onChange={(value) => set('electrifiableShare', value / 100)} />
         <Slider label="Discount rate" value={assumptions.discount * 100} min={0} max={12} step={0.5} display={`${(assumptions.discount * 100).toFixed(1)}%`} onChange={(value) => set('discount', value / 100)} />
       </section>
@@ -168,7 +177,7 @@ export function Panel({
       </section>
 
       <section className="limit">
-        <p>Illustrative global totals. The chart is an annual energy balance. Storage hours are a screening reserve, not proof the lights stay on through a still week. Sunk plants are left out of the delivered cost. The household bill and the warming line are screening arithmetic, not a forecast of income, health, or local weather. Run {ensemble.runCode}.</p>
+        <p>Illustrative global totals. The chart is an annual energy balance. Nuclear grid electricity uses reactor heat divided by the heat-to-electricity efficiency, so a higher efficiency needs less nuclear plant. Nuclear synthetic fuel is made from reactor heat. Both are priced from the electric kilowatt at 33% efficiency. Wind and solar synthetic fuel is made from electricity. Storage hours are a screening reserve, not proof the lights stay on through a still week. Sunk plants are left out of the delivered cost. The household bill and the warming line are screening arithmetic, not a forecast of income, health, or local weather. Run {ensemble.runCode}.</p>
         {ensemble.scenarios.filter((scenario) => !scenario.met).map((scenario) => (
           <p className="warn" key={scenario.meta.id}>{scenario.meta.id}: {scenario.warnings[0]}</p>
         ))}

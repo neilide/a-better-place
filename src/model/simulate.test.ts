@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultAssumptions, withGridTwh } from './defaults'
-import { extraElectricityPerPetroleum, simulateAll, simulateScenario } from './simulate'
+import { carrierPerPetroleum, extraElectricityPerPetroleum, simulateAll, simulateScenario } from './simulate'
 import type { Assumptions } from './types'
 
 function withAssumptions(patch: Partial<Assumptions>): Assumptions {
@@ -95,6 +95,30 @@ describe('annual scenario model', () => {
     expect(extraElectricityPerPetroleum(defaultAssumptions, 'synfuel')).toBeGreaterThan(
       extraElectricityPerPetroleum(defaultAssumptions, 'electrify'),
     )
+  })
+
+  it('makes nuclear synthetic fuel from reactor heat and keeps wind and solar on electricity', () => {
+    expect(carrierPerPetroleum(defaultAssumptions, 'nuclear', 'synfuel')).toBeCloseTo(0.33 / 0.5, 6)
+    expect(carrierPerPetroleum(defaultAssumptions, 'vre', 'synfuel')).toBeCloseTo(1 / 0.6, 6)
+    expect(carrierPerPetroleum(defaultAssumptions, 'nuclear', 'synfuel')).toBeLessThan(
+      carrierPerPetroleum(defaultAssumptions, 'vre', 'synfuel'),
+    )
+    const hotter = withAssumptions({ nuclearThermalEfficiency: 0.7 })
+    expect(carrierPerPetroleum(hotter, 'nuclear', 'synfuel')).toBeCloseTo(0.33 / 0.5, 6)
+    const efficient = simulateAll(hotter)
+    expect(efficient.byId.A.final.capGw.nuclear).toBeLessThan(ensemble.byId.A.final.capGw.nuclear)
+    expect(efficient.byId.A.final.cumulativeCapexT).toBeLessThan(ensemble.byId.A.final.cumulativeCapexT)
+    expect(efficient.byId.A.final.energyBillUsd).toBeLessThan(ensemble.byId.A.final.energyBillUsd)
+    expect(efficient.byId.C.final.cumulativeCapexT).toBeLessThan(ensemble.byId.C.final.cumulativeCapexT)
+    expect(efficient.byId.B.final.cumulativeCapexT).toBeCloseTo(ensemble.byId.B.final.cumulativeCapexT, 6)
+    expect(efficient.byId.B.final.fuelUsdPerBbl).toBeCloseTo(ensemble.byId.B.final.fuelUsdPerBbl ?? 0, 6)
+    const nuclear = ensemble.byId.A.final.fuelUsdPerBbl
+    const solar = ensemble.byId.B.final.fuelUsdPerBbl
+    expect(nuclear).not.toBeNull()
+    expect(solar).not.toBeNull()
+    expect(nuclear ?? 0).toBeGreaterThan(20)
+    expect(nuclear ?? 0).toBeLessThan(80)
+    expect(solar ?? 0).toBeGreaterThan(nuclear ?? 0)
   })
 
   it('can finish when construction throughput is ample', () => {

@@ -437,7 +437,7 @@ function drawMetric(
   else if (metric === 'capacity') drawSeries(ctx, box, scenario, ensemble.maxGw, reveal, capsAt, true)
   else if (metric === 'cost') drawValueLine(ctx, box, scenario, reveal, maxCost, (snap) => snap.systemUsdPerMwh, ink.amber)
   else if (metric === 'emissions') drawValueLine(ctx, box, scenario, reveal, ensemble.maxAnnualGt, (snap) => snap.emissionsGt, ink.coral)
-  else if (metric === 'bills') drawValueLine(ctx, box, scenario, reveal, Math.max(0.05, maxOver(ensemble, (snap) => snap.energyBurden)), (snap) => snap.energyBurden, ink.amber)
+  else if (metric === 'bills') drawValueLine(ctx, box, scenario, reveal, billScale(ensemble), (snap) => snap.energyBurden, ink.amber)
   else if (metric === 'warming') {
     const scale = Math.max(2, maxOver(ensemble, (snap) => Math.max(snap.warmingC, snap.frozenWarmingC)))
     drawValueLine(ctx, box, scenario, reveal, scale, (snap) => snap.warmingC, ink.coral)
@@ -496,6 +496,15 @@ function maxOver(ensemble: Ensemble, read: (snap: YearSnapshot) => number): numb
     for (const snap of scenario.years) max = Math.max(max, read(snap))
   }
   return Math.max(max, 1) * 1.08
+}
+
+/** Share-of-income scale. A few percent of income must not be drawn on a 0–100% axis. */
+function billScale(ensemble: Ensemble): number {
+  let peak = 0
+  for (const scenario of ensemble.scenarios) {
+    for (const snap of scenario.years) peak = Math.max(peak, snap.energyBurden)
+  }
+  return Math.max(0.08, peak * 1.15)
 }
 
 function drawValueLine(

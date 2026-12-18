@@ -25,6 +25,13 @@ export const LEGACY_CF = {
   other: 0.5,
 } as const
 
+/**
+ * The $3,000/kW nuclear price is the electric price of a plant at this efficiency.
+ * Reactor cost follows heat. A higher heat-to-electricity efficiency then needs
+ * less heat, and less of that priced plant, for the same electricity.
+ */
+export const NUCLEAR_REFERENCE_EFFICIENCY = 0.33
+
 export const defaultAssumptions: Assumptions = {
   startYear: 2026,
   endYear: 2076,
@@ -46,6 +53,8 @@ export const defaultAssumptions: Assumptions = {
   overbuild: 1.1,
   batteryRte: 0.9,
   e2f: 0.6,
+  nuclearThermalEfficiency: 0.33,
+  nuclearHeatToFuel: 0.5,
   electrifiableShare: 0.72,
   evRatio: 0.31,
   discount: 0.07,

@@ -27,6 +27,8 @@ export interface Assumptions {
   overbuild: number
   batteryRte: number
   e2f: number
+  nuclearThermalEfficiency: number
+  nuclearHeatToFuel: number
   electrifiableShare: number
   evRatio: number
   discount: number

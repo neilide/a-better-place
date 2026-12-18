@@ -60,9 +60,9 @@ export function formatDegreesDelta(value: number): string {
 }
 
 export function formatHours(hours: number): string {
-  if (hours % 24 === 0 && hours >= 24) {
-    const days = hours / 24
-    return days === 1 ? '24 h' : `${days} d`
-  }
-  return `${hours} h`
+  const rounded = Math.round(hours)
+  if (rounded < 24) return `${rounded} h`
+  const days = rounded / 24
+  const label = Number.isInteger(days) ? String(days) : days.toFixed(1)
+  return days === 1 ? '1 day' : `${label} days`
 }

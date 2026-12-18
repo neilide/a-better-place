@@ -1,4 +1,4 @@
-import { formatBarrel, formatDegrees, formatDegreesDelta, formatDollars, formatDollarsPerMwh, formatGt, formatPercent, formatTrillion, formatTw, formatTwh } from '../model/format'
+import { formatBarrel, formatDegrees, formatDegreesDelta, formatDollars, formatDollarsPerMwh, formatGt, formatHours, formatPercent, formatTrillion, formatTw, formatTwh } from '../model/format'
 import type { Ensemble, MetricId, ScenarioResult, YearSnapshot } from '../model/types'
 
 export interface ClosingCopy {
@@ -59,7 +59,8 @@ export function assumptionStamp(ensemble: Ensemble): string {
   const growth = `${(assumptions.demandGrowth * 100).toFixed(assumptions.demandGrowth > 0 ? 1 : 0)}%/yr demand`
   const petroleum = `${Math.round(assumptions.petroleumTwh).toLocaleString('en-US')} TWh petroleum`
   const grid = `${Math.round(assumptions.gridTwh).toLocaleString('en-US')} TWh grid`
-  return `${petroleum} · ${grid} · Nuclear $${assumptions.nuclearUsdPerKw.toLocaleString('en-US')}/kW · Solar $${assumptions.solarUsdPerKw.toLocaleString('en-US')}/kW · ${assumptions.storageHours} h storage · ${growth}`
+  const heat = `${Math.round(assumptions.nuclearHeatToFuel * 100)}% reactor heat to fuel`
+  return `${petroleum} · ${grid} · Nuclear $${assumptions.nuclearUsdPerKw.toLocaleString('en-US')}/kW · ${heat} · Solar $${assumptions.solarUsdPerKw.toLocaleString('en-US')}/kW · ${formatHours(assumptions.storageHours)} storage · ${growth}`
 }
 
 export function buildCaption(ensemble: Ensemble, year: number): string {
